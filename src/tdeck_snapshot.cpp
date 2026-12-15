@@ -116,7 +116,7 @@ String pathStem(const String &dir, const char *label, uint8_t subtype) {
     return dir + "/" + suffix;
 }
 
-String slotPath(const String &stem, int slot) { return stem + (slot == 0 ? ".0.bin" : ".1.bin"); }
+String slotPath(const String &stem, int slot) { return stem + (slot == 0 ? ".0.sav" : ".1.sav"); }
 
 bool verifyPayload(File &file, const Header &h, uint8_t *block) {
     Sha256 sha;

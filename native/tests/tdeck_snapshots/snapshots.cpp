@@ -41,7 +41,7 @@ void fillPartition(uint8_t value) {
 }
 
 String snapshotPath(const String &key, int slot) {
-    return "media/profiles/" + key + "/" + kSpiffsSha256 + "82." + std::to_string(slot) + ".bin";
+    return "media/profiles/" + key + "/" + kSpiffsSha256 + "82." + std::to_string(slot) + ".sav";
 }
 
 void corruptByte(const String &path, std::streamoff at) {
