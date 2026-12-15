@@ -1282,7 +1282,10 @@ void drawBatteryStatus(uint8_t bat, bool charging) {
 **  Function: loopOptions
 **  Where you choose among the options in menu
 **********************************************************************/
-int loopOptions(std::vector<Option> &options, bool bright, uint16_t al, uint16_t bg, bool border, int index) {
+int loopOptions(
+    std::vector<Option> &options, bool bright, uint16_t al, uint16_t bg, bool border, int index,
+    bool fileActions
+) {
     bool redraw = true;
     bool exit = false;
     bool firstDraw = true;
@@ -1302,6 +1305,39 @@ int loopOptions(std::vector<Option> &options, bool bright, uint16_t al, uint16_t
             bool wasFirstDraw = firstDraw;
             coord = drawOptions(index, options, list, al, bg, border, firstDraw);
             firstDraw = false;
+#ifdef T_DECK_PLUS
+            if (fileActions || !border) {
+                launcherConsolePrintf(
+                    "[UI] %s row=%d/%d box=%u,%u %ux%u text=%u,%u area=%ux%u\n",
+                    fileActions ? "actions" : "list",
+                    index,
+                    int(options.size()),
+                    coord.boxX,
+                    coord.boxY,
+                    coord.boxW,
+                    coord.boxH,
+                    coord.x,
+                    coord.y,
+                    tftWidth,
+                    tftHeight
+                );
+            }
+            if (fileActions && wasFirstDraw) {
+                // Paint first. Ignore the opening gesture until the input task
+                // has reported a quiet interval, even if a finger stays down.
+                uint32_t quiet = launcherMillis();
+                LongPress = true;
+                while (launcherMillis() - quiet < 100) {
+                    if (SelPress || touchPoint.pressed) quiet = launcherMillis();
+                    check(AnyKeyPress);
+                    vTaskDelay(pdMS_TO_TICKS(10));
+                }
+                LongPress = false;
+                launcherConsolePrintln("[UI] actions ready");
+            }
+#else
+            (void)fileActions;
+#endif
 #if defined(E_PAPER_DISPLAY) && defined(USE_M5GFX)
             M5.Display.setEpdMode(epd_mode_t::epd_text);
 #endif

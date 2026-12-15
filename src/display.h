@@ -49,7 +49,7 @@ extern tft_display *tft;
 
 int loopOptions(
     std::vector<Option> &options, bool bright = false, uint16_t al = ALCOLOR, uint16_t bg = BGCOLOR,
-    bool border = true, int index = 0
+    bool border = true, int index = 0, bool fileActions = false
 );
 inline int loopOptions(
     int index, std::vector<Option> &options, uint16_t al = ALCOLOR, uint16_t bg = BGCOLOR, bool border = true

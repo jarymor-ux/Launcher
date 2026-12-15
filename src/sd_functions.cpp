@@ -379,6 +379,11 @@ RESTART:
     // Long Press Detection
     LongPressDetected = false;
 
+#ifdef T_DECK_PLUS
+    // Only folders and the Back row have long-press actions. File selection
+    // must not wait on the input task or reassert SEL before opening a menu.
+    if (isFolder || isOperator)
+#endif
     {
         const uint32_t holdThreshold = 300; // ms the select input must stay engaged
         LongPress = true;                   // tells InputHandler to report the held state
@@ -442,11 +447,38 @@ RESTART:
             );
         }
     } else {
+#ifdef T_DECK_PLUS
+        launcherConsolePrintf("[SD] Opening file actions at row %d\n", index);
+        tft->fillScreen(BGCOLOR);
+        const String fileName = options[index].label;
         std::vector<Option> opt = {
-            {"Install",    [=]() { updateFromSD(fileToUse); }                    },
-            {"New Folder", [=]() { createFolder(Folder); }                       },
-            {"Rename",     [=]() { renameFile(fileToUse, options[index].label); }},
-            {"Copy",       [=]() { copyFile(fileToUse); }                        },
+            {"Install " + fileName, []() { updateFromSD(fileToUse); }},
+            {"Back",                []() {}                          },
+        };
+        // Resolving an update target may read both NVS and a large SD image.
+        // Do it only on request, and keep replacement a separate decision.
+        String extension = fileName.substring(fileName.lastIndexOf('.') + 1);
+        if (extension.equalsIgnoreCase("bin")) {
+            opt.push_back({"Check update", []() {
+                               displayRedStripe("Checking update");
+                               const String target = sdFirmwareUpdateTarget(fileToUse);
+                               tft->fillScreen(BGCOLOR);
+                               if (target.isEmpty()) {
+                                   displayMsg("No matching app");
+                                   return;
+                               }
+                               std::vector<Option> confirm = {
+                                   {"Cancel",                                                   []() {}},
+                                   {"Update " + launcherAppDisplayNameForLabel(target.c_str()),
+                                    [target]() { updateFromSD(fileToUse, target); }                    },
+                               };
+                               loopOptions(confirm);
+                           }});
+            opt.push_back({"Bind to key", []() { bindFileToKeyMenu(fileToUse); }});
+        }
+#else
+        std::vector<Option> opt = {
+            {"Install", [=]() { updateFromSD(fileToUse); }},
         };
 #if defined(HAS_KEYBOARD)
         {
@@ -468,10 +500,18 @@ RESTART:
                 );
             }
         }
+#endif
+        opt.push_back({"New Folder", [&]() { createFolder(Folder); }});
+        opt.push_back({"Rename", [&]() { renameFile(fileToUse, options[index].label); }});
+        opt.push_back({"Copy", []() { copyFile(fileToUse); }});
         if (fileToCopy != "") opt.push_back({"Paste", [=]() { pasteFile(Folder); }});
         opt.push_back({"Delete", [=]() { deleteFromSd(fileToUse); }});
         opt.push_back({"Main Menu", [=]() { returnToMenu = true; }});
+#ifdef T_DECK_PLUS
+        Menuindex = loopOptions(opt, false, FGCOLOR, BGCOLOR, true, 0, true);
+#else
         Menuindex = loopOptions(opt);
+#endif
     }
     if (Menuindex >= 0) read_fs = true;
     if (!returnToMenu) goto RESTART;
@@ -672,6 +712,7 @@ static bool installFromSdDynamic(
     }
 
 #ifdef T_DECK_PLUS
+    if (autoBackup) displayRedStripe("Checking profile");
     if (autoBackup && !profilePlanSd(file, appOffset, appSize, dataPartitions, error)) {
         displayError(error);
         return false;
@@ -708,6 +749,7 @@ static bool installFromSdDynamic(
                 return false;
             }
         }
+        displayRedStripe("Checking backup");
         if (!profileSaveActive(error)) {
             displayError(error);
             return false;
@@ -975,6 +1017,9 @@ String sdFirmwareUpdateTarget(const String &path) {
 ** Description:   this function analyse the .bin and calls installFromSdDynamic
 ***************************************************************************************/
 void updateFromSD(const String &path, const String &updateLabel) {
+#ifdef T_DECK_PLUS
+    displayRedStripe("Reading firmware");
+#endif
     uint32_t app_size = 0;
     uint32_t app_offset = 0;
     std::vector<LauncherInstallDataPartition> dataPartitions;

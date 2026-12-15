@@ -10,3 +10,9 @@ This branch builds Launcher 3.1.0 for `lilygo-t-deck-plus`. Turn on **CFG → Au
 - **Snapshots can contain secrets.** Files are unencrypted. SHA-256 checks for accidental damage and does not authenticate untrusted media. Do not share the backups or install untrusted firmware. Never flash a snapshot as an app.
 
 Build with `pio run -e lilygo-t-deck-plus`. On macOS, run `./native/tests/tdeck_snapshots/run.sh` for storage and profile tests. The default Launcher image carries its own partition table. Installing the merged binary at address zero on a configured node can replace its partition table. Use a migration plan specific to the device.
+
+## T-Deck Plus SD menu
+
+Selecting a file opens the action list immediately. Wait for the opening touch or trackball press to release, then choose **Install <filename>** or **Back**. **Check update** looks for a matching installed app only on request. The replacement dialog starts on Cancel. Use Install for a different application.
+
+For diagnostics at 115200 baud, the USB console prints the list index, action box and text coordinates after drawing. The active area excludes the touch footer. The `[UI] actions ready` line marks the end of the opening gesture. On a 320×240 Plus with the default font, the nine-row menu fits at (32, 18) with size 256×184 inside 320×220. Navigation alone must never print "Reading firmware". The latter appears only after choosing Install or confirming an update. Profile and backup checks can take several seconds on a large card.
