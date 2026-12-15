@@ -973,12 +973,13 @@ bool launcherPartitionSetOtaBoot(const LauncherPartitionTable &table, uint8_t ap
     int next = 0;
     uint32_t nextSeq = static_cast<uint32_t>(otaIndex) + 1;
     if (active != -1) {
-        uint32_t seq = entries[active].ota_seq;
-        uint32_t generation = 0;
-        while (seq > ((static_cast<uint32_t>(otaIndex) + 1) % otaAppCount) + generation * otaAppCount) {
-            generation++;
+        const uint32_t seq = entries[active].ota_seq;
+        const uint32_t delta = (nextSeq % otaAppCount + otaAppCount - seq % otaAppCount) % otaAppCount;
+        if (seq >= UINT32_MAX - delta) {
+            setError(error, "OTA sequence exhausted");
+            return false;
         }
-        nextSeq = ((static_cast<uint32_t>(otaIndex) + 1) % otaAppCount) + generation * otaAppCount;
+        nextSeq = seq + delta;
         next = (~active) & 1;
     }
 

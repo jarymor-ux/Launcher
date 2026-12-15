@@ -40,6 +40,9 @@ bool launcherPrepareInstallDataPartitions(
         const char *label = dp.label.c_str();
         const bool usePayloadSize = strcmp(label, "sys") == 0 || strcmp(label, "system") == 0;
         uint32_t desiredSize = usePayloadSize ? dp.partitionSize : launcherPartitionDefaultFatSize(label);
+#ifdef T_DECK_PLUS
+        if (dp.profileSize) desiredSize = dp.profileSize;
+#endif
         if (!launcherPartitionFindOrCreateData(table, 0x81, label, desiredSize, dp.entry, error))
             return false;
         dp.hasEntry = true;

@@ -15,6 +15,7 @@
 #include "ram_profile.h"
 #include "sd_functions.h"
 #include "settings.h"
+#include "tdeck_profiles.h"
 #include "utils.h"
 #include <algorithm>
 #include <esp_heap_caps.h>
@@ -583,6 +584,12 @@ bool installFirmwareDynamic(
         return false;
     }
 
+#ifdef T_DECK_PLUS
+    if (autoBackup && !profileSaveActive(error)) {
+        displayError(error);
+        return false;
+    }
+#endif
     pauseInputHandlerTask();
     bool success = false;
     prog_handler = 0;
@@ -627,6 +634,12 @@ bool installFirmwareDynamic(
     }
 
     displayRedStripe("Setting boot");
+#ifdef T_DECK_PLUS
+    if (autoBackup && !profileRestoreApp(table, appEntry, error)) {
+        displayError(error);
+        goto DONE;
+    }
+#endif
     if (!launcherPartitionSetOtaBoot(table, appEntry.subtype, &error)) {
         displayError(error.length() ? error : "Boot failed");
         goto DONE;

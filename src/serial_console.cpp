@@ -1,4 +1,5 @@
 #include "serial_console.h"
+#include "tdeck_profiles.h"
 
 #include "app_registry.h"
 #include "idf/idf_update.h"
@@ -461,6 +462,12 @@ static void handleFlashCommand(const String &name, uint32_t size, bool overwrite
         }
     }
 
+#ifdef T_DECK_PLUS
+    if (autoBackup && !profileSaveActive(error)) {
+        launcherConsolePrintf("ERR %s\n", error.c_str());
+        return;
+    }
+#endif
     // Tell the host it's safe to start streaming the raw firmware bytes now.
     launcherConsolePrintf("READY %u\n", static_cast<unsigned>(size));
 
@@ -497,6 +504,9 @@ static void handleFlashCommand(const String &name, uint32_t size, bool overwrite
     }
     if (ok) ok = launcherRawUpdateEnd();
     if (ok) ok = launcherPartitionWriteGeneratedTable(table, &error);
+#ifdef T_DECK_PLUS
+    if (ok && autoBackup) ok = profileRestoreApp(table, appEntry, error);
+#endif
     if (ok) ok = launcherPartitionSetOtaBoot(table, appEntry.subtype, &error);
 
     Serial.setTimeout(previousTimeout);

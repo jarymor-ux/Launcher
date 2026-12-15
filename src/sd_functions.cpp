@@ -12,6 +12,7 @@
 #include "partition_table_model.h"
 #include "ram_profile.h"
 #include "settings.h"
+#include "tdeck_profiles.h"
 #include "utils.h"
 #include <algorithm>
 #include <esp_app_format.h>
@@ -670,6 +671,12 @@ static bool installFromSdDynamic(
         return false;
     }
 
+#ifdef T_DECK_PLUS
+    if (autoBackup && !profilePlanSd(file, appOffset, appSize, dataPartitions, error)) {
+        displayError(error);
+        return false;
+    }
+#endif
     LauncherPartitionEntry appEntry;
     // "Update <app>": the app being replaced may come from another file (other appNum).
     String oldAppNum = updateLabel.isEmpty() ? "" : launcherAppNumForLabel(updateLabel.c_str());
@@ -693,28 +700,47 @@ static bool installFromSdDynamic(
         return false;
     }
 
-    bool shouldRestore = false;
-    BackupInstallInfo prevInstall = launcherInstallPreviousBackup(path, oldAppNum);
-    if (!prevInstall.appNum.isEmpty()) {
-        std::vector<String> restorable;
-        for (const auto &bp : prevInstall.partitions) {
-            if (!bp.lastBackupPath.isEmpty() && SDM.exists(bp.lastBackupPath)) restorable.push_back(bp.label);
-        }
-        if (!restorable.empty()) {
-            if (autoBackup) {
-                int choice = -1;
-                std::vector<Option> opts = {
-                    {"Restore Data",  [&]() { choice = 0; }},
-                    {"Fresh Install", [&]() { choice = 1; }},
-                };
-                displayRedStripe("Previous backup found. Restore?");
-                loopOptions(opts);
-                shouldRestore = (choice == 0);
-            } else {
-                shouldRestore = true;
+#ifdef T_DECK_PLUS
+    if (autoBackup) {
+        for (const auto &dp : dataPartitions) {
+            if (dp.profileSize && (!dp.hasEntry || dp.entry.size != dp.profileSize)) {
+                displayError("Profile size mismatch");
+                return false;
             }
         }
+        if (!profileSaveActive(error)) {
+            displayError(error);
+            return false;
+        }
     }
+#endif
+    bool shouldRestore = false;
+    BackupInstallInfo prevInstall = launcherInstallPreviousBackup(path, oldAppNum);
+#ifdef T_DECK_PLUS
+    // Do not mix path-based legacy saves with content-addressed snapshots.
+    if (!autoBackup)
+#endif
+        if (!prevInstall.appNum.isEmpty()) {
+            std::vector<String> restorable;
+            for (const auto &bp : prevInstall.partitions) {
+                if (!bp.lastBackupPath.isEmpty() && SDM.exists(bp.lastBackupPath))
+                    restorable.push_back(bp.label);
+            }
+            if (!restorable.empty()) {
+                if (autoBackup) {
+                    int choice = -1;
+                    std::vector<Option> opts = {
+                        {"Restore Data",  [&]() { choice = 0; }},
+                        {"Fresh Install", [&]() { choice = 1; }},
+                    };
+                    displayRedStripe("Previous backup found. Restore?");
+                    loopOptions(opts);
+                    shouldRestore = (choice == 0);
+                } else {
+                    shouldRestore = true;
+                }
+            }
+        }
 
     pauseSdInstallInput();
     bool success = false;
@@ -756,6 +782,12 @@ static bool installFromSdDynamic(
         goto DONE;
     }
 
+#ifdef T_DECK_PLUS
+    if (autoBackup && !profileRestoreApp(table, appEntry, error)) {
+        displayError(error);
+        goto DONE;
+    }
+#endif
     displayRedStripe("Setting boot");
     if (!launcherPartitionSetOtaBoot(table, appEntry.subtype, &error)) {
         displayError(error.length() ? error : "Boot failed");

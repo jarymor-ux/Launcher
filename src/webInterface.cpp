@@ -20,6 +20,7 @@
 #include "ram_profile.h"
 #include "sd_functions.h"
 #include "settings.h"
+#include "tdeck_profiles.h"
 #include "utils.h"
 #include <algorithm>
 #include <cstdlib>
@@ -281,6 +282,11 @@ bool finalizeWebInstall() {
     if (!launcherPartitionWriteGeneratedTable(webInstallCtx.table, &tableError)) {
         return failWebInstall(tableError.length() ? tableError : "Table failed", true);
     }
+#ifdef T_DECK_PLUS
+    if (webInstallCtx.appEntry.offset && autoBackup &&
+        !profileRestoreApp(webInstallCtx.table, webInstallCtx.appEntry, tableError))
+        return failWebInstall(tableError, true);
+#endif
     if (webInstallCtx.appEntry.offset != 0 &&
         !launcherPartitionSetOtaBoot(webInstallCtx.table, webInstallCtx.appEntry.subtype, &tableError)) {
         return failWebInstall(tableError.length() ? tableError : "Boot failed", true);
@@ -420,6 +426,10 @@ bool parseWebInstallManifest(const String &manifestJson, size_t uploadSize, Stri
 }
 
 bool prepareWebInstallContext(int commandValue, size_t uploadSize, const WebParamMap &params, String &error) {
+#ifdef T_DECK_PLUS
+    if (autoBackup && !profileSaveActive(error)) return false;
+#endif
+
     if (params.has("manifest")) return parseWebInstallManifest(params.get("manifest"), uploadSize, error);
 
     clearWebInstallContext();
@@ -1312,6 +1322,12 @@ esp_err_t bootAppHandler(httpd_req_t *req) {
         return ESP_OK;
     }
 
+#ifdef T_DECK_PLUS
+    if (autoBackup && !profileSwitch(table, *entry, error)) {
+        sendText(req, 400, "text/plain", error);
+        return ESP_OK;
+    }
+#endif
     if (!launcherPartitionSetOtaBoot(table, entry->subtype, &error)) {
         sendText(req, 400, "text/plain", error.length() ? error : "Boot set failed");
         return ESP_OK;

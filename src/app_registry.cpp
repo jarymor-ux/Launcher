@@ -6,6 +6,7 @@
 #include "mykeyboard.h"
 #include "nvs_helpers.h"
 #include "settings.h"
+#include "tdeck_profiles.h"
 #include "utils.h"
 #include <cctype>
 #include <cstring>
@@ -464,6 +465,9 @@ bool launcherBootAppByLabel(const char *label) {
     const LauncherPartitionEntry *entry = launcherPartitionFindByLabel(table, label);
     if (!entry || !entry->isOtaApp()) return reportAppNotFound();
 
+#ifdef T_DECK_PLUS
+    if (autoBackup && !profileSwitch(table, *entry, error)) return reportStepFailed(error, "Profile failed");
+#endif
     if (!launcherPartitionSetOtaBoot(table, entry->subtype, &error)) {
         return reportStepFailed(error, "Boot set failed");
     }
@@ -513,6 +517,9 @@ bool launcherDeleteAppByLabel(const char *label) {
 
     if (!confirmAppDelete(confirmMsg)) return false;
 
+#ifdef T_DECK_PLUS
+    if (autoBackup && !profileSaveActive(error)) return reportStepFailed(error, "Backup failed");
+#else
     String appNum = loadAppNumForLabel(label);
     if (autoBackup && !appNum.isEmpty()) {
         BackupInstallInfo bkInfo = loadInstalledFromConfig(appNum);
@@ -532,6 +539,7 @@ bool launcherDeleteAppByLabel(const char *label) {
         }
     }
 
+#endif
     LauncherPartitionTable edited = table;
     edited.entries.erase(edited.entries.begin() + appIndex);
     std::vector<LauncherPartitionEntry> removedEntries;
@@ -671,6 +679,13 @@ void launcherShowAppActions(const char *label) {
         {"Rename App",                [appLabel]() { launcherRenameAppByLabel(appLabel.c_str()); }},
     };
 
+#ifdef T_DECK_PLUS
+    appOptions.push_back({"Save active data", []() {
+                              String error;
+                              if (profileSaveActive(error)) displayMsg("Profile saved");
+                              else displayError(error);
+                          }});
+#endif
     if (!appNum.isEmpty()) {
         BackupInstallInfo backup = loadInstalledFromConfig(appNum);
         if (!backup.partitions.empty()) {
